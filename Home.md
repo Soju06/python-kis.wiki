@@ -22,13 +22,21 @@
 그렇기에 문서 없이 IDE의 자동완성 기능만으로도 사용이 가능하다.
 예를 들어 VSCode에서 `price = kis.stock('000660').price()` 이후 `price.`을 입력하면 다음과 같은 자동완성이 나온다.
 나오지 않는 경우 `Ctrl + Space`를 눌러 자동완성을 활성화 시키자.
+
 ![image](https://user-images.githubusercontent.com/34199905/193761942-55bf37ed-b50c-48ec-8a31-effc9126c899.png)
+
 해당 화면에서 찾기 어려운 경우 함수 부분에 커서를 두고 `F12`를 눌러 해당 함수의 정의로 이동한다.
+
 ![image](https://user-images.githubusercontent.com/34199905/193762382-2210cb75-3a78-44de-ae9e-02e02794f01d.png)
+
 그 후 함수의 리턴 타입 `->` 다음 부분에 커서를 두고 `F12`를 누르면 해당 타입의 정의로 이동 할 수 있다.
+
 ![image](https://user-images.githubusercontent.com/34199905/193763078-dcca18ce-f15a-4619-bf87-615370e91378.png)
+
 다음과 같이 해당 클래스의 필드들을 한번에 확인 할 수 있다.
+
 ![image](https://user-images.githubusercontent.com/34199905/193764039-b651720a-e1e2-4f4b-bbf5-6735dd83a32f.png)
+
 이 방법을 이용하여 수명을 늘릴 수 있다.
 
 ### 📚 튜토리얼 목록
