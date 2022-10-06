@@ -44,6 +44,36 @@ colorlog>=6.7.0
 from pykis import *
 ```
 
+##### PyKis 객체 생성
+
+모든 KIS API는 PyKis 객체를 통해 사용할 수 있다.
+하나의 파이썬 프로세스에서 여러 PyKis 객체 생성을 권장하지 않는다.
+다 잘 되게 해놨다. 하나만 쓰자.
+
+```py
+kis = PyKis(
+    # 앱 키  예) Pa0knAM6JLAjIa93Miajz7ykJIXXXXXXXXXX
+    appkey=APPKEY,
+    # 앱 시크릿  예) V9J3YGPE5q2ZRG5EgqnLHn7XqbJjzwXcNpvY . . .
+    appsecret=APPSECRET,
+    # 가상 계좌 여부
+    virtual_account=True,
+)
+```
+```log
+[10/04 15:53:30] INFO MARKET: sync kospi, download https://new.real.download.dws.co.kr/common/master/kospi_code.mst.zip
+[10/04 15:53:30] INFO RTC websocket connected
+[10/04 15:53:31] INFO MARKET: parseing kospi data... 1967 lines
+[10/04 15:53:32] INFO MARKET: sync kosdaq, download https://new.real.download.dws.co.kr/common/master/kosdaq_code.mst.zip
+[10/04 15:53:33] INFO MARKET: parseing kosdaq data... 1587 lines
+[10/04 15:53:34] INFO MARKET: sync sector, download https://new.real.download.dws.co.kr/common/master/idxcode.mst.zip
+[10/04 15:53:35] INFO MARKET: parseing sector data... 483 lines
+```
+
+초기 생성시 시장정보를 동기화 한다. 시장 정보는 `$temp/.pykis-cache_market.{version}.db` 에 저장된다.
+
+시장 정보는 마지막 동기화 시간을 기준으로 24시간마다 자동으로 갱신된다.
+
 <hr>
 
 ### 3. 시장 조회
@@ -431,6 +461,8 @@ kis.rtclient.add('체결', 'kth****')
 ```py
 kis.rtclient.event.oder.remove(on_oder)
 ```
+
+<hr>
 
 #### 5.5. 실시간 해제
 
