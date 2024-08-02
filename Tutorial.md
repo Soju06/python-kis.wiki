@@ -1,966 +1,922 @@
 ![header](https://capsule-render.vercel.app/api?type=waving&color=gradient&height=260&section=header&text=%ED%8C%8C%EC%9D%B4%EC%8D%AC%20%ED%95%9C%EA%B5%AD%ED%88%AC%EC%9E%90%EC%A6%9D%EA%B6%8C%20API%20WIKI&fontSize=50&animation=fadeIn&fontAlignY=38&desc=KIS%20Open%20Trading%20API%20Client&descAlignY=51&descAlign=62&customColorList=24)
 
-<div align="center">
-    [
-    <a href="./">Home</a>
-    /
-    <a href="./Tutorial">Tutorial</a>
-    /
-    <a href="./Examples">Examples</a>
+## 1. PyKis 인증 관리
+
+### 1.1. 시크릿 키 관리
+
+시크릿 키를 관리하는 방법은 크게 2가지가 있습니다.
+
+ 1. 시크릿 키를 파일로 관리하는 방법
+    ```python
+    # 먼저 시크릿 키를 파일로 저장합니다.
+    from pykis import KisAuth
+
+    auth = KisAuth(
+        # HTS 로그인 ID  예) soju06
+        id="YOUR_HTS_ID",
+        # 앱 키  예) Pa0knAM6JLAjIa93Miajz7ykJIXXXXXXXXXX
+        appkey="YOUR_APP_KEY",
+        # 앱 시크릿 키  예) V9J3YGPE5q2ZRG5EgqnLHn7XqbJjzwXcNpvY . . .
+        secretkey="YOUR_APP_SECRET",
+        # 앱 키와 연결된 계좌번호  예) 00000000-01
+        account="00000000-01",
+        # 모의투자 여부
+        virtual=False,
+    )
+
+    # 안전한 경로에 시크릿 키를 파일로 저장합니다.
+    auth.save("secret.json")
+    ```
+
+    그 후, 저장된 시크릿 키를 사용하여 PyKis 객체를 생성합니다.
+
+    ```python
+    from pykis import PyKis, KisAuth
+
+    # 실전투자용 PyKis 객체를 생성합니다.
+    kis = PyKis("secret.json", keep_token=True)
+    kis = PyKis(KisAuth.load("secret.json"), keep_token=True)
+
+    # 모의투자용 PyKis 객체를 생성합니다.
+    kis = PyKis("secret.json", "virtual_secret.json", keep_token=True)
+    kis = PyKis(KisAuth.load("secret.json"), KisAuth.load("virtual_secret.json"), keep_token=True)
+    ```
+
+1. 직접 시크릿 키를 입력하는 방법
+   ```python
+   from pykis import PyKis
+
+    # 실전투자용 한국투자증권 API를 생성합니다.
+    kis = PyKis(
+        id="soju06",  # HTS 로그인 ID
+        account="00000000-01",  # 계좌번호
+        appkey="PSED321z...",  # AppKey 36자리
+        secretkey="RR0sFMVB...",  # SecretKey 180자리
+        keep_token=True,  # API 접속 토큰 자동 저장
+    )
+
+    # 모의투자용 한국투자증권 API를 생성합니다.
+    kis = PyKis(
+        id="soju06",  # HTS 로그인 ID
+        account="00000000-01",  # 모의투자 계좌번호
+        appkey="PSED321z...",  # 실전투자 AppKey 36자리
+        secretkey="RR0sFMVB...",  # 실전투자 SecretKey 180자리
+        virtual_id="soju06",  # 모의투자 HTS 로그인 ID
+        virtual_appkey="PSED321z...",  # 모의투자 AppKey 36자리
+        virtual_secretkey="RR0sFMVB...",  # 모의투자 SecretKey 180자리
+        keep_token=True,  # API 접속 토큰 자동 저장
+    )
+    ```
+    
+### 1.2. 엑세스 토큰 관리
+
+한국투자증권 개인 고객의 경우, 엑세스 토큰의 만료 기간은 1일이며, 엑세스 토큰을 발급받으면, 계좌와 연결된 카카오톡으로 알림이 전송됩니다.
+
+PyKis는 엑세스 토큰을 자동으로 관리하기 때문에 일반적인 환경에서는 발급이나 만료를 직접 관리할 필요가 없습니다.
+
+하지만 만약, PyKis 객체를 1일 이상 유지하기 어려운 환경이라면, 엑세스 토큰을 파일로 저장하여 기간이 남은 토큰을 재사용할 수 있습니다.
+
+1. 토큰 자동 관리 활성화 방법
+    ```python
+    from pykis import PyKis
+
+    # keep_token=True를 사용하여 토큰을 자동으로 저장합니다.
+    # 기본 저장 경로는 ~/.pykis/ 입니다. 신뢰할 수 없는 환경에서 사용하지 마세요.
+    kis = PyKis("secret.json", keep_token=True)
+    ```
+    
+2. 토큰을 수동으로 관리하는 방법
+    ```python
+    from pykis.kis import PyKis, KisAccessToken
+
+    # 저장된 토큰을 사용하려면 아래와 같이 PyKis 객체를 생성합니다.
+    kis = PyKis("secret.json", token="token.json")
+    kis = PyKis("secret.json", token=KisAccessToken.load("token.json"))
+    # 또는 아래와 같이 PyKis 객체를 생성한 후 토큰을 설정합니다.
+    kis = PyKis("secret.json")
+    kis.token = KisAccessToken.load("token.json")
+
+    # 아래 프로퍼티를 호출하면 만료기간이 보장된 토큰을 발급받을 수 있습니다.
+    token = kis.token
+    # 토큰의 정보를 확인합니다.
+    print(repr(token), str(token))
+
+    # 안전한 경로에 해당 토큰을 파일로 저장합니다.
+    token.save("token.json")
+
+    # 파일로 저장된 토큰이 만료되더라도 PyKis 객체에서 자동으로 갱신합니다.
+    print(f"남은 유효기간: {kis.token.remaining}")
+    ```
+## 2. 종목 시세 및 차트 조회
+
+기본적으로 어떠한 종목이든 시세를 조회하려면 `kis.stock('AAPL')` 처럼 종목의 개체를 받아와야 합니다.
+
+국내주식, 해외주식에 상관 없이 모두 동일한 방법으로 조회할 수 있습니다.
+
+```python
+from pykis import KisStock
+
+# 국내 주식
+hynix: KisStock = kis.stock("000660")  # SK하이닉스 (코스피)
+ecopro: KisStock = kis.stock("247540")  # 에코프로비엠 (코스닥)
+
+# 해외 주식 (미국)
+nvida: KisStock = kis.stock("NVDA")  # 엔비디아 (나스닥)
+coupang: KisStock = kis.stock("CPNG")  # 쿠팡 (뉴욕)
+```
+
+API의 한계로 종목이 발견될 때까지 모든 시장을 순회하며 조회하므로 시장 정보를 함께 입력하면 더 빠르게 조회할 수 있습니다.
+
+기본값은 한국 -> 미국 -> 일본 -> 홍콩 -> 중국 -> 베트남 순으로 조회합니다.
+
+```python
+tokyo_electric: KisStock = kis.stock("9501", market="TYO")  # 도쿄 전력 (도쿄)
+# 또는 국가코드를 사용할 수 있습니다.
+tokyo_electric: KisStock = kis.stock("9501", market="JP")  # 도쿄 전력 (도쿄)
+```
+
+PyKis의 stock함수로 얻은 종목 스코프(`KisStock`)는 기본적인 종목 정보를 담고 있습니다.
+
+```python
+print(
+    f"""
+종목코드: {hynix.symbol}
+종목명: {hynix.name}
+종목시장: {hynix.market}
+"""
+)
+
+# 또한 info 프로퍼티를 통해 상세 정보를 얻을 수 있습니다.
+print(
+    f"""
+종목코드: {hynix.info.symbol}
+종목표준코드: {hynix.info.std_code}
+종목명: {hynix.info.name}
+종목영문명: {hynix.info.name_eng}
+종목시장: {hynix.info.market}
+종목시장한글명: {hynix.info.market_name}
+"""
+)
+```
+
+이렇게 얻은 종목 스코프를 이용해 시세, 주문가능 수량 조회, 매매 주문을 할 수 있습니다.
+
+### 2.1. 시세 조회
+
+`stock.quote()` 함수를 이용하여 국내주식 및 해외주식의 시세를 조회할 수 있습니다.
+
+```python
+from pykis import KisQuote
+
+quote: KisQuote = kis.stock("CPNG").quote()
+
+print(
+    f"""
+종목코드: {quote.symbol}
+종목명: {quote.name}
+종목시장: {quote.market}
+
+업종명: {quote.sector_name}
+
+현재가: {quote.price}
+거래량: {quote.volume}
+거래대금: {quote.amount}
+시가총액: {quote.market_cap}
+대비부호: {quote.sign}
+위험도: {quote.risk}
+거래정지: {quote.halt}
+단기과열구분: {quote.overbought}
+
+전일종가: {quote.prev_price}
+전일거래량: {quote.prev_volume}
+전일대비: {quote.change}
+
+상한가: {quote.high_limit}
+하한가: {quote.low_limit}
+거래단위: {quote.unit}
+호가단위: {quote.tick}
+소수점 자리수: {quote.decimal_places}
+
+통화코드: {quote.currency}
+당일환율: {quote.exchange_rate}
+
+당일시가: {quote.open}
+당일고가: {quote.high}
+당일저가: {quote.low}
+
+등락율: {quote.rate}
+대비부호명: {quote.sign_name}
+
+==== 종목 지표 ====
+
+EPS (주당순이익): {quote.indicator.eps}
+BPS (주당순자산): {quote.indicator.bps}
+PER (주가수익비율): {quote.indicator.per}
+PBR (주가순자산비율): {quote.indicator.pbr}
+
+52주 최고가: {quote.indicator.week52_high}
+52주 최저가: {quote.indicator.week52_low}
+52주 최고가 날짜: {quote.indicator.week52_high_date.strftime("%Y-%m-%d")}
+52주 최저가 날짜: {quote.indicator.week52_low_date.strftime("%Y-%m-%d")}
+"""
+)
+```
+
+### 2.2. 차트 조회
+
+ 국내주식 및 해외주식의 당일 분봉과 기간 봉 차트를 조회합니다.
+
+총 3가지의 함수(`chart`, `daily_chart`, `day_chart`) 가 있지만, `chart` 함수를 이용하여 모두 조회할 수 있습니다.
+
+```python
+from datetime import date, time
+from pykis import KisChart
+
+chart: KisChart = coupang.chart()  # 기본값은 상장 이래의 일봉입니다.
+# 최근 기간 조회는 아래와 같이 시간 표현식을 사용할 수 있습니다.
+# 1m: 1분
+# 1h: 1시간
+# 1d: 1일
+# 1w: 1주
+# 1M: 1개월 (개월 단위는 대문자 M)
+# 1y: 1년
+# 1y6M: 1년 6개월
+chart: KisChart = coupang.chart("3d")  # 최근 3일 일봉입니다.
+chart: KisChart = coupang.chart("1y", period="month")  # 최근 1년간의 월봉입니다.
+chart: KisChart = coupang.chart(period="year")  # 상장 이래의 연간 일봉입니다.
+chart: KisChart = coupang.chart(start=date(2023, 1, 1))  # 2023년 1월 1일부터 현재까지의 일봉입니다.
+chart: KisChart = coupang.chart(
+    start=date(2023, 1, 1),
+    end=date(2024, 1, 1),
+) # 2023년 1월 1일부터 2023년 12월 31일까지의 일봉입니다.
+
+chart: KisChart = coupang.chart("1h", period=1)  # 최근 1시간의 1분봉입니다.
+chart: KisChart = coupang.chart(period=5)  # 당일 5분봉입니다.
+chart: KisChart = coupang.chart(period=1, end=time(12, 30))  # 당일 12시 30분까지의 1분봉입니다.
+```
+
+PyKis의 모든 객체는 repr를 통해 객체의 주요 내용을 확인할 수 있습니다.
+
+```python
+print(repr(hynix.chart("7d"))) # SK하이닉스의 최근 7일 일봉 차트
+```
+```python
+KisDomesticDailyChart(
+    market='KRX',
+    symbol='000660',
+    bars=[
+        KisDomesticDailyChartBar(time='2024-07-19T00:00:00+09:00', open=208500, close=209500, high=214000, low=207000, volume=4519170, amount=949039126250, change=-3000),
+        KisDomesticDailyChartBar(time='2024-07-22T00:00:00+09:00', open=209000, close=205000, high=209500, low=200500, volume=6662441, amount=1363039398518, change=-4500),
+        KisDomesticDailyChartBar(time='2024-07-23T00:00:00+09:00', open=208500, close=205000, high=209500, low=200500, volume=5976519, amount=1224619868908, change=0),
+        KisDomesticDailyChartBar(time='2024-07-24T00:00:00+09:00', open=202000, close=208500, high=212500, low=200000, volume=4838734, amount=1003813878000, change=3500),
+        KisDomesticDailyChartBar(time='2024-07-25T00:00:00+09:00', open=196200, close=190000, high=198800, low=189000, volume=12503762, amount=2411730871900, change=-18500),
+        KisDomesticDailyChartBar(time='2024-07-26T00:00:00+09:00', open=190800, close=191800, high=194500, low=186100, volume=8769107, amount=1670363205934, change=1800)
     ]
-</div>
-
-## ✨ 파이썬용 한국투자증권 시작하기
-
-<hr>
-
-### 1. 라이브러리 설치
-
-라이브러리는 파이썬 3.10을 기준으로 작성되었다.
-
-```zsh
-pip install python-kis
-```
-
-사용된 모듈은 다음과 같다.
-
-```
-requests>=2.28.1
-SQLAlchemy>=1.4.39
-websocket-client>=1.4.1
-pycryptodome>=3.15.0
-colorlog>=6.7.0
-```
-
-<hr>
-
-### 2. 임포트
-
-하도 클래스가 많아서 암 걸리기 싫으면 `from pykis import *`로 임포트 하자.
-
-클래스 네이밍 규칙은 Kis + 기능명 이니까 충돌 할 일 없다.
-
-```py
-from pykis import *
-```
-
-##### PyKis 객체 생성
-
-모든 KIS API는 PyKis 객체를 통해 사용할 수 있다.
-하나의 파이썬 프로세스에서 여러 PyKis 객체 생성을 권장하지 않는다.
-다 잘 되게 해놨다. 하나만 쓰자.
-
-```py
-kis = PyKis(
-    # 앱 키  예) Pa0knAM6JLAjIa93Miajz7ykJIXXXXXXXXXX
-    appkey=APPKEY,
-    # 앱 시크릿  예) V9J3YGPE5q2ZRG5EgqnLHn7XqbJjzwXcNpvY . . .
-    appsecret=APPSECRET,
-    # 가상 계좌 여부
-    virtual_account=True,
 )
 ```
-```log
-[10/04 15:53:30] INFO MARKET: sync kospi, download https://new.real.download.dws.co.kr/common/master/kospi_code.mst.zip
-[10/04 15:53:30] INFO RTC websocket connected
-[10/04 15:53:31] INFO MARKET: parseing kospi data... 1967 lines
-[10/04 15:53:32] INFO MARKET: sync kosdaq, download https://new.real.download.dws.co.kr/common/master/kosdaq_code.mst.zip
-[10/04 15:53:33] INFO MARKET: parseing kosdaq data... 1587 lines
-[10/04 15:53:34] INFO MARKET: sync sector, download https://new.real.download.dws.co.kr/common/master/idxcode.mst.zip
-[10/04 15:53:35] INFO MARKET: parseing sector data... 483 lines
-```
 
-초기 생성시 시장정보를 동기화 한다. 시장 정보는 `$temp/.pykis-cache_market.{version}.db` 에 저장된다.
+아래는 차트의 간단한 시각화 예시입니다.
 
-시장 정보는 마지막 동기화 시간을 기준으로 24시간마다 자동으로 갱신된다.
-
-<hr>
-
-### 3. 시장 조회
-
-로컬 데이터베이스에 저장되어있는 종목 정보를 조회 할 수 있다.
-
-<hr>
-
-#### 3.1 시장 전종목 조회
-
-다음은 코스피 시장에 상장된 모든 종목을 조회하는 예제이다.
-
-`market.all()` 함수는 `Iterator`로 반환하는데, 이를 `list()`로 감싸면 전 종목이 직렬화 되어 랙이 발생할 수 있다.
-
-```py
-for stock in kis.market.kospi.all():
-    print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-
-다음은 코스피, 코스닥 시장에 상장된 모든 종목을 조회하는 예제이다.
-
-코스피, 코스닥 종목 아이템은 `KisKStockItem`을 베이스로 되어있다.
-
-```py
-from itertools import chain
-
-for stock in chain(kis.market.kospi.all(), kis.market.kosdaq.all()):
-    stock: KisKStockItem # 타입 힌트 (옵션)
-    print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-
-<hr>
-
-#### 3.2 시장 종목 조회
-
-다음은 코스피 시장에 상장된 종목 중 종목코드로 조회하는 예제이다.
-
-```py
-stock = kis.market.kospi['000660']
-print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-
-또는 코스피, 코스닥 시장에서 조회 할 수 있다.
-
-```py
-stock = kis.market.stock('000660')
-print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-
-<hr>
-
-#### 3.3. 시장 검색
-
-다음은 코스피 시장에 상장된 종목 중 `삼성전자`를 검색하는 예제이다.
-
-```py
-for stock in kis.market.kospi.search("삼성전자"):
-    print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-
-또한 `search()` 함수는 키워드로 검색하는데, 띄어쓰기가 포함되면 SQL LIKE, AND 구문으로 검색한다.
-
-그렇기에 다음과 같이도 검색이 가능하다.
-
-```py
-    stock = kis.market.kospi.search_one("전자 삼성")
-
-    if stock:
-        print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-
-위와 같이 `search_one()` 함수를 사용하면 검색 결과 중 첫번째 결과를 반환한다.
-
-마지막으로, 코스피와 코스닥 시장을 모두 검색하려면 `kis.market.search()` 함수를 사용하면 된다.
-
-```py
-for market, stocks in kis.market.stock_search("에너지").items():
-    print(f' - - - {market} - - - ')
-    for stock in stocks:
-        print(stock.mksc_shrn_iscd, stock.hts_kor_isnm)
-```
-```log
- - - - kospi - - - 
-002360 SH에너지화학
-005090 SGC에너지
-100840 SNT에너지
- . . .
- - - - kosdaq - - - 
-095910 에스에너지
-114190 강원에너지
-119850 지엔씨에너지
- . . .
-```
-
-<hr>
-
-### 4. 종목 상세
-
-종목 상세는 `KisStockScope` 클래스로 구현되어 있다.
-
-해당 클래스에서 종목의 체결가, 체결, 호가, 일봉 등을 조회 할 수 있다.
-
-시작하기 전에, 먼저 다음과 같이 종목 스코프를 생성한다.
-
-```py
-stock = kis.stock('000660')
-```
-
-또는 다음과 같이 할 수 있다.
-
-```py
-# 만약 검색 결과가 없다면 None을 반환한다.
-stock = kis.stock_search('하이닉스')
-
-if not stock:
-    print('주식 정보를 찾을 수 없습니다.')
-    exit(1)
-```
-
-<hr>
-
-#### 4.1. 현재가 조회
-
-다음은 현재가를 조회하는 예제이다.
-
-```py
-price = stock.price()
-
-print(stock.code, stock.name)
-print(f'전일대비율: {price.prdy_ctrt:.2f}%')
-print(f'현재가: {price.stck_prpr:,}원')
-print(f'최저가: {price.stck_lwpr:,}원')
-print(f'최고가: {price.stck_hgpr:,}원')
-print(f'전일대비: {price.prdy_vrss:,}원')
-print(f'전일대비거래량비율: {price.prdy_vrss_vol_rate:.2f}%')
-print(f'거래대금: {price.acml_tr_pbmn:,}원')
-```
-```log
-000660 SK하이닉스
-전일대비율: 3.73%
-현재가: 86,200원
-최저가: 85,200원
-최고가: 87,200원
-전일대비: 3,100원
-전일대비거래량비율: 90.79%
-거래대금: 369,025,972,586원
-```
-
-<hr>
-
-#### 4.2. 호가 조회
-
-다음은 호가를 조회하는 예제이다.
-
-```py
-askp = stock.asking_price()
-
-print(f'현재가: {askp.stck_prpr:,}원', end=' ')
-print(f'최저가: {askp.stck_lwpr:,}원', end=' ')
-print(f'최고가: {askp.stck_hgpr:,}원', end=' ')
-print(f'예상체결가: {askp.antc_cnpr:,}원')
-
-for i in range(9, -1, -1):
-    print(f'SELL {i+1:3d}: {askp.askp[i]:8d}원 {askp.askp_rsqn[i]:8d}주')
-
-for i in range(10):
-    print(f'BUY  {i+1:3d}: {askp.bidp[i]:8d}원 {askp.bidp_rsqn[i]:8d}주')
-```
-```log
-현재가: 86,200원 최저가: 85,200원 최고가: 87,200원 예상체결가: 86,200원
- . . .
-SELL   5:    86700원    17075주
-SELL   4:    86600원    24090주
-SELL   3:    86500원    13767주
-SELL   2:    86400원      870주
-SELL   1:    86300원     7278주
-BUY    1:    86200원    30293주
-BUY    2:    86100원    13927주
-BUY    3:    86000원   104941주
-BUY    4:    85900원    19609주
-BUY    5:    85800원    15663주
- . . .
-```
-
-<hr>
-
-#### 4.3. 기간봉 조회
-
-다음은 기간봉을 조회하는 예제이다.
-
-먼저 콘솔에서 그래프를 그릴 수 있는 `asciichartpy` 패키지를 설치한다.
+먼저 필요한 라이브러리를 설치합니다.
 
 ```sh
-pip install asciichartpy
+pip install pandas lightweight-charts
 ```
 
-```py
+```python
 from datetime import datetime, timedelta
-import asciichartpy as ac
+from lightweight_charts import JupyterChart
 
-now = datetime.now()
-prices = stock.period_price(
-    # 조회 시작일
-    now-timedelta(weeks=26),
-    # 조회 종료일
-    now
-)
+chart_view = JupyterChart(width=1280, height=720)
+chart = nvida.chart("1y")
 
-print(f'26주 최고가: {prices.stck_hgpr} 최저가: {prices.stck_lwpr} 거래량: {prices.acml_vol:,}')
+chart_view.set(chart.df()) # pykis의 차트 객체는 df함수를 이용하여 pandas DataFrame으로 변환할 수 있습니다.
+chart_view.set_visible_range(datetime.now() - timedelta(days=365), datetime.now())
 
-print('26주 주가')
-print(ac.plot([p.stck_clpr for p in prices.prices], {'height': 12}))
-
-print('26주 거래량')
-print(ac.plot([p.acml_vol for p in prices.prices], {'height': 4}))
-```
-```log
-26주 최고가: 87200 최저가: 85200 거래량: 4,277,404
-26주 주가
-113500.00   ┤                                                                                            ╭╮
-110984.62   ┤                                                                                         ╭──╯╰──╮╭╮
-108469.23   ┤                                                                                   ╭╮  ╭─╯      ╰╯╰
-105953.85   ┤                                                                              ╭─╮╭─╯╰─╮│
-103438.46   ┤                                                ╭╮                           ╭╯ ╰╯    ╰╯
-100923.08   ┤                                            ╭───╯╰──╮                        │
-98407.69    ┤                              ╭╮     ╭──╮╭──╯       ╰╮                   ╭───╯
-95892.31    ┤             ╭╮     ╭╮ ╭─╮ ╭──╯╰╮  ╭─╯  ╰╯           │   ╭╮      ╭─╮  ╭──╯
-93376.92    ┤           ╭─╯│ ╭╮╭─╯╰─╯ ╰─╯    ╰──╯                 ╰───╯╰──╮  ╭╯ ╰╮╭╯
-90861.54    ┤         ╭─╯  ╰─╯╰╯                                          ╰╮╭╯   ╰╯
-88346.15    ┼╮     ╭──╯                                                    ╰╯
-85830.77    ┤│    ╭╯
-83315.38    ┤╰────╯
-80800.00    ┤
-26주 거래량
-8523001.00  ┼                                                                                      ╭╮
-7096365.00  ┤                                                                                      ││
-5669729.00  ┤╭╮                               ╭╮                ╭╮         ╭╮              ╭╮      ││╭╮
-4243093.00  ┼╯│╭╮╭─╮╭─╮   ╭╮                ╭╮│╰──╮    ╭──╮ ╭╮╭─╯╰╮╭╮ ╭────╯╰╮ ╭────╮╭─╮╭──╯╰─╮╭─╮╭╯╰╯╰╮╭─╮╭────
-2816457.00  ┤ ╰╯╰╯ ╰╯ ╰───╯╰────────────────╯╰╯   ╰────╯  ╰─╯╰╯   ╰╯╰─╯      ╰─╯    ╰╯ ╰╯     ╰╯ ╰╯    ╰╯ ╰╯
-1389821.00  ┤
+chart_view.load()
 ```
 
-<hr>
-
-#### 4.4. 이 외 기능
-
-나머지 기능 (주식체결정보, ELW가격, 투자자별매매동향, 회원별거래량, 시간외체결정보, 시간외일자별가격, 일봉 등)은
-
-저자가 튜토리얼을 만들다 과로사 할 것 같으니 생략한다.
-
-<hr>
-
-### 5. 실시간 조회
-
-해당 기능은 웹소켓을 이용하여 실시간으로 데이터를 조회한다.
-
-만약 `PyKis` 클래스를 생성할 때 `realtime=False`이면 사용이 불가하다.
-
-또한 **장 운영 시간이 아니면 실시간 조회를 등록하더라도 이벤트가 발생하지 않으니 주의하자**.
-
-장 이전에 등록하더라도 장이 시작하면 정상적으로 작동하니 참고하자.
-
-아래의 내용을 참고하여 실시간 조회를 해보자.
-| 기능 | 코드 | 클래스 |
-| --- | --- | --- |
-| 실시간체결가 | `cntg` | `KisRTPrice` |
-| 실시간호가 | `rsqn` | `KisRTAskingPrice` |
-| 실시간시세 | `oder` | `KisRTConclude` |
+![image](https://github.com/user-attachments/assets/05d54e06-37dd-48a3-bb49-09b58b561716)
 
 
-<hr>
+### 2.3. 호가 조회
 
-#### 5.1. 실시간 체결가
+`stock.orderbook()` 함수를 이용하여 국내주식 및 해외주식의 호가를 조회할 수 있습니다.
 
-다음은 실시간 체결가를 조회하는 예제이다.
+```python
+from pykis import KisOrderbook
 
-**cntg라는 이름은 이 라이브러리에서 실시간 체결가를 뜻한다.**
+orderbook: KisOrderbook = hynix.orderbook()
 
-먼저 이벤트 리스너 함수를 만든다.
+print("매도1호가:", orderbook.ask_price, orderbook.ask_volumn)
+print("매수1호가:", orderbook.bid_price, orderbook.bid_volumn)
 
-해당 함수에 체결가 정보가 수신 될 것이다.
-```py
-def on_cntg(cli: KisRTClient, res: KisRTPrice):
-    print(f'시간: {res.stck_cntg_hour.strftime("%H:%M:%S")}', end=' ')
-    print(f'현재가: {res.stck_prpr:,}', end=' ')
-    print(f'전일대비: {res.prdy_vrss:,}', end=' ')
-    print(f'전일대비율: {res.prdy_ctrt:.2f}%', end=' ')
-    print(f'거래량: {res.acml_vol:,}', end=' ')
-    print(f'거래대금: {res.acml_tr_pbmn:,}')
+print(repr(orderbook)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
 ```
 
-\# 이제 이벤트 리스너에 위의 함수를 등록한다.
-```py
-kis.rtclient.event.cntg.add(on_cntg)
-```
-
-\# 이제 실시간 체결가를 등록한다. 두 번째 필드는 종목의 코드를 입력해야 한다.
-
-```py
-kis.rtclient.add('체결가', '000660')
-```
-
-또는 [(4. 종목 상세)](#4-종목-상세)에서의 `KisStockScope` 클래스를 이용하여 등록할 수도 있다.
-
-```py
-stock.rt_add('체결가')
-```
-
-<hr>
-
-#### 5.2. 실시간 호가
-
-다음은 실시간 호가를 조회하는 예제이다.
-
-**rsqn이라는 이름은 이 라이브러리에서 실시간 호가를 뜻한다.**
-
-먼저 이벤트 리스너 함수를 만든다.
-
-해당 함수에 호가 정보가 수신 될 것이다.
-```py
-def on_rsqn(cli: KisRTClient, res: KisRTAskingPrice):
-    print(f'예상체결가: {res.antc_cnpr:,}원', end=' ')
-    print(f'예상전일대비: {res.antc_cntg_prdy_ctrt:.2f}%', end=' ')
-    print(f'누적 거래량: {res.acml_vol:,}주', end=' ')
-    print(res.antc_cntg_vrss_name)
-```
-
-\# 이제 이벤트 리스너에 위의 함수를 등록한다.
-```py
-kis.rtclient.event.rsqn.add(on_rsqn)
-```
-
-\# 이제 실시간 체결가를 등록한다. 두 번째 필드는 종목의 코드를 입력해야 한다.
-
-```py
-kis.rtclient.add('호가', '000660')
-```
-
-또는 [(4. 종목 상세)](#4-종목-상세)에서의 `KisStockScope` 클래스를 이용하여 등록할 수도 있다.
-
-```py
-stock.rt_add('호가')
-```
-
-<hr>
-
-#### 5.3. 실시간 체결
-
-다음은 실시간 체결을 조회하는 예제이다.
-
-**oder라는 이름은 이 라이브러리에서 실시간 체결을 뜻한다.**
-
-주문, 정정, 취소, 체결에 대한 정보를 수신할 수 있다.
-
-먼저 이벤트 리스너 함수를 만든다.
-해당 함수에 체결 정보가 수신 될 것이다.
-```py
-def on_oder(cli: KisRTClient, res: KisRTConclude):
-    print(f'{res.acnt_no} {res.acpt_yn_name} {res.cntg_isnm} {res.cntg_yn_name} {res.order_kind_name}', end=' ')
-    print(f'수량: {res.oder_qty:,}', end=' ')
-    print(f'가격: {res.cntg_unpr:,}')
-```
-
-\# 이제 이벤트 리스너에 위의 함수를 등록한다.
-```py
-kis.rtclient.event.oder.add(on_oder)
-```
-
-\# 이제 실시간 체결가를 등록한다. <b>두 번째 필드는 한국투자증권 로그인 ID (HTS ID)</b>이다.
-
-\# <b>로그인 ID는 한국투자증권 API에 로그인 한 로그인 ID를 말한다.</b>
-
-```py
-kis.rtclient.add('체결', 'kth****')
-```
-
-<hr>
-
-#### 5.4. 리스너 해제
-
-**이는 로컬 리스너를 제거하는 방법이다. 수신을 해제하려면 [(5.5. 실시간 해제)](#55-실시간-해제)를 이용하여 해제 해야한다.**
-
-예를 들어 체결 이벤트 리스너를 해제하는 방법은 다음과 같다.
-
-```py
-kis.rtclient.event.oder.remove(on_oder)
-```
-
-<hr>
-
-#### 5.5. 실시간 해제
-
-다음은 실시간 해제를 하는 예제이다.
-
-예를 들어 000660 종목의 실시간 체결가를 해제하는 방법은 다음과 같다.
-
-```py
-kis.rtclient.remove('체결가', '000660')
-```
-
-또는, 모든 실시간 체결가를 해제하려면 다음과 같이 한다.
-
-```py
-kis.rtclient.remove('체결가')
-```
-
-다른 예로 실시간 체결을 해제하는 방법은 다음과 같다.
-
-```py
-kis.rtclient.remove('체결')
-```
-
-모든 실시간 조회를 해재하려면 다음과 같이 한다.
-
-```py
-kis.rtclient.remove_all()
-```
-
-<hr>
-
-#### 5.6. 모든 이벤트 수신
-
-다음은 모든 이벤트를 수신하는 방법이다.
-먼저 전역 이벤트 리스너를 만든다.
-
-```py
-def on_any(cli: KisRTClient, res):
-    if isinstance(res, KisRTConclude):
-        . . .
-    elif . . .
-```
-
-\# 이제 이벤트 리스너에 위의 함수를 등록한다.
-```py
-kis.rtclient.event += on_any
-```
-
-또한, 다음의 방식으로 해제할 수 있다.
-
-```py
-kis.rtclient.event -= on_any
-```
-
-<hr>
-
-### 6. 계좌
-
-계좌에서 잔고 조회, 주문, 체결 조회 등을 할 수 있다.
-
-#### 6.1. 잔고 조회
-
-다음은 잔고 조회를 하는 예제이다.
-먼저 계좌 스코프를 생성한다.
-
-```py
-# 잔고
-account = kis.account(ACCOUNT_NO) # 계좌번호 ex) 50071022-01 또는 5007102201
-```
-
-\# 이제 잔고를 조회한다.
-```py
-balance = account.balance_all()
-```
-
-시각화를 위해 PrettyTable를 사용했다.
-
-다음의 명령어로 PrettyTable을 설치할 수 있다.
-```sh
-pip install prettytable
-```
-
-\# 결과를 출력한다.
-```py
-from prettytable import PrettyTable
-
-table = PrettyTable(field_names=[
-        '상품번호',
-        '상품명',
-        '보유수량',
-        '매입금액',
-        '현재가',
-        '평가손익율',
-        '평가손익',
+```python
+매도1호가: 192500 127
+매수1호가: 192400 1384
+KisDomesticOrderbook(
+    market='KRX',
+    symbol='000660',
+    asks=[
+        KisDomesticOrderbookItem(price=192500, volume=127),
+        KisDomesticOrderbookItem(price=192600, volume=3630),
+        KisDomesticOrderbookItem(price=192700, volume=559),
+        KisDomesticOrderbookItem(price=192800, volume=693),
+        KisDomesticOrderbookItem(price=192900, volume=461),
+        KisDomesticOrderbookItem(price=193000, volume=2634),
+        KisDomesticOrderbookItem(price=193100, volume=1151),
+        KisDomesticOrderbookItem(price=193200, volume=379),
+        KisDomesticOrderbookItem(price=193300, volume=842),
+        KisDomesticOrderbookItem(price=193400, volume=1159)
     ],
-    align='r',
-)
-
-print(f'예수금: {balance.dnca_tot_amt:,}원 평가금: {balance.tot_evlu_amt:,} 손익: {balance.evlu_pfls_smtl_amt:,}원')
-
-for stock in balance.stocks:
-    table.add_row([
-        stock.pdno,
-        stock.prdt_name,
-        f'{stock.hldg_qty:,}주',
-        f'{stock.pchs_amt:,}원',
-        f'{stock.prpr:,}원',
-        f'{stock.evlu_pfls_rt:.2f}%',
-        f'{stock.evlu_pfls_amt:,}원',
-    ])
-
-print(table)
-```
-```log
-예수금: 7,799,675원 평가금: 10,071,255 손익: 70,165원
-+----------+----------------+----------+-----------+-----------+------------+-----------+
-| 상품번호 |         상품명 | 보유수량 |  매입금액 |    현재가 | 평가손익율 |  평가손익 |
-+----------+----------------+----------+-----------+-----------+------------+-----------+
-|   004370 |           농심 |      3주 | 910,500원 | 298,000원 |     -1.81% | -16,500원 |
-|   005305 |     롯데칠성우 |      4주 | 274,900원 |  68,200원 |     -0.76% |  -2,100원 |
-|   005935 |     삼성전자우 |      4주 | 190,000원 |  51,000원 |      7.37% |  14,000원 |
-|   034220 |   LG디스플레이 |     20주 | 241,000원 |  13,550원 |     12.45% |  30,000원 |
-|   053260 |       금강철강 |     20주 | 145,800원 |   7,550원 |      3.57% |   5,200원 |
-|   073240 |     금호타이어 |      3주 |  10,215원 |   3,260원 |     -4.26% |    -435원 |
-|   373220 | LG에너지솔루션 |      1주 | 429,000원 | 469,000원 |      9.32% |  40,000원 |
-+----------+----------------+----------+-----------+-----------+------------+-----------+
-```
-~~투자 결과가 나쁘지 않은걸?~~
-
-<hr>
-
-#### 6.2. 주문가능 금액 조회
-
-다음은 주문가능 금액을 조회하는 예제이다.
-
-먼저 계좌 스코프를 생성한다.
-
-```py
-# 잔고
-account = kis.account(ACCOUNT_NO) # 계좌번호 ex) 50071022-01 또는 5007102201
-```
-\# 이제 주문가능 금액을 조회한다.
-```py
-# 000660 종목을 89300원에 매수할 수 있는 수량 조회
-amount = account.amount('000660', 89300)
-
-print(f'최대 매수 가능 수량: {amount.max_buy_qty:,}')
-print(f'최대 매수 가능 금액: {amount.max_buy_amt:,}')
-```
-```log
-최대 매수 가능 수량: 436
-최대 매수 가능 금액: 38,998,375
-```
-
-<hr>
-
-#### 6.3. 매수 주문
-
-먼저 계좌 스코프를 생성한다.
-
-```py
-account = kis.account(ACCOUNT_NO) # 계좌번호 ex) 50071022-01 또는 5007102201
-```
-
-```py
-# 매수 주문
-order = account.buy(
-    # 종목 코드
-    '000660',
-    # 주문 수량
-    qty=436,
-    # 주문 단가
-    unpr=89300,
-)
-```
-\# 또는 시장가 매수 주문은 다음과 같이 한다.
-```py
-# 시장가 매수 주문
-order = account.buy(
-    # 종목 코드
-    '000660',
-    # 주문 수량
-    qty=436,
-    # 주문 단가 (시장가 주문이므로 0)
-    unpr=0,
-    dvsn='시장가'
+    bids=[
+        KisDomesticOrderbookItem(price=192400, volume=1384),
+        KisDomesticOrderbookItem(price=192300, volume=2598),
+        KisDomesticOrderbookItem(price=192200, volume=7793),
+        KisDomesticOrderbookItem(price=192100, volume=12525),
+        KisDomesticOrderbookItem(price=192000, volume=13471),
+        KisDomesticOrderbookItem(price=191900, volume=10903),
+        KisDomesticOrderbookItem(price=191800, volume=31044),
+        KisDomesticOrderbookItem(price=191700, volume=930),
+        KisDomesticOrderbookItem(price=191600, volume=1280),
+        KisDomesticOrderbookItem(price=191500, volume=1921)
+    ]
 )
 ```
 
-<hr>
+### 2.4. 장운영 시간 조회
 
-#### 6.4. 매도 주문
+`kis.trading_hours()` 함수를 이용하여 국내 및 해외 장운영 시간을 조회할 수 있습니다.
 
-매도 주문은 매수 주문과 동일하다.
+```python
+from pykis import KisTradingHours
 
-다만, `buy` 메소드 대신 `sell` 메소드를 사용한다.
+trading_hours: KisTradingHours = kis.trading_hours("US")
 
-먼저 계좌 스코프를 생성한다.
-
-```py
-account = kis.account(ACCOUNT_NO) # 계좌번호 ex) 50071022-01 또는 5007102201
+print(repr(trading_hours)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
 ```
-```py
-# 매도 주문
-order = account.sell(
-    # 종목 코드
-    '000660',
-    # 주문 수량
-    qty=436,
-    # 주문 단가
-    unpr=89300,
+
+```python
+KisForeignTradingHours(
+    market='NASDAQ',
+    open='09:30:00',
+    open_kst='22:30:00',
+    close='16:00:00',
+    close_kst='05:00:00'
 )
 ```
 
-나머지는 매수와 동일하므로 생락한다.
+## 3. 주문 및 잔고 조회
 
-<hr>
+계좌의 잔고를 조회하려면 `kis.account()` 함수를 이용하여 잔고 스코프 개체를 받아와야 합니다.
 
-#### 6.5. 주문 취소
+```python
+from pykis import KisAccount
 
-아까 위의 매수/매도 결과의 `order`값을 이용하여 주문을 취소할 수 있다.
-
-먼저 계좌 스코프를 생성한다.
-
-```py
-account = kis.account(ACCOUNT_NO) # 계좌번호 ex) 50071022-01 또는 5007102201
-```
-```py
-order = account.cancel(order) # qty=None이면 전량
+account: KisAccount = kis.account() 
 ```
 
-또한 주문번호를 이용하여 주문을 취소할 수 있다.
+### 3.1. 예수금 및 보유 종목 조회
 
-```py
-# 주문 취소
-order = account.cancel(KisStockOrderBase(
-    # KRX주문조직번호
-    '06010', 
-    # 주문번호
-    '0001569157'
-))
+`account.balance()` 함수를 이용하여 예수금 및 보유 종목을 조회할 수 있습니다.
+
+```python
+from pykis import KisBalance
+
+balance: KisBalance = account.balance()
+
+print(repr(balance)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
 ```
 
-<hr>
-
-#### 6.6. 주문 정정
-
-주문 정정은 주문 취소와 유사하다.
-
-아까 위의 매수/매도 결과의 `order`값을 이용하여 주문을 취소할 수 있다.
-
-먼저 계좌 스코프를 생성한다.
-
-```py
-account = kis.account(ACCOUNT_NO) # 계좌번호 ex) 50071022-01 또는 5007102201
-```
-
-```py
-# 주문 정정
-order = account.revise(
-    # 기존 주문
-    order,
-    # 주문 수량 None이면 전량
-    None,
-    # 주문 단가
-    89100
+```python
+KisIntegrationBalance(
+    account_number=KisAccountNumber('50113500-01'),
+    deposits={
+        'KRW': KisDomesticDeposit(account_number=KisAccountNumber('50113500-01'), currency='KRW', amount=2447692, exchange_rate=1),
+        'USD': KisForeignPresentDeposit(account_number=KisAccountNumber('50113500-01'), currency='USD', amount=0, exchange_rate=1384.6),
+    },
+    stocks=[
+        KisDomesticBalanceStock(account_number=KisAccountNumber('50113500-01'), market='KRX', symbol='000660', qty=14, price=192600, amount=2696400, profit=22900, profit_rate=0.856555077613615111277351786),
+        KisDomesticBalanceStock(account_number=KisAccountNumber('50113500-01'), market='KRX', symbol='039200', qty=118, price=39600, amount=4672800, profit=-199500, profit_rate=-4.094575457176282248630010467)
+    ],
+    purchase_amount=7545800,
+    current_amount=7369200,
+    profit=-176600,
+    profit_rate=-2.340374778022211031302181346
 )
 ```
 
-또한 주문번호를 이용하여 주문을 취소할 수 있다.
+### 3.2. 기간 손익 조회
 
-```py
-# 주문 정정
-order = account.revise(
-    # 기존 주문
-    KisStockOrderBase(
-        # KRX주문조직번호
-        '06010', 
-        # 주문번호
-        '0001569157'
-    ),
-    # 주문 수량 None이면 전량
-    None,
-    # 주문 단가
-    89100
+`account.profits()` 함수를 이용하여 기간 손익을 조회할 수 있습니다. (모의투자에서는 조회가 불가능합니다.)
+
+```python
+from datetime import date
+from pykis import KisOrderProfits
+
+profits: KisOrderProfits =account.profits(start=date(2023, 8, 1))
+
+print(repr(profits)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
+```
+
+```python
+KisIntegrationOrderProfits(
+    account_number=KisAccountNumber('00000000-01'),
+    buy_amount=8456747.364,
+    sell_amount=8458122.90431,
+    profit=1375.54031,
+    orders=[
+        KisDomesticOrderProfit(time_kst='2024-07-11T00:00:00+09:00', market='KRX', symbol='462870', name='시프트업', buy_price=60000, sell_price=85000, qty=1, profit=25000, profit_rate=41.66666666666666666666666667),
+        KisForeignOrderProfit(time_kst='2024-06-18T00:00:00+09:00', market='NASDAQ', symbol='ARM', name='에이알엠 홀딩스(ADR)', buy_price=135.39, sell_price=161.14, qty=7, profit=180.25, profit_rate=19.01912992096905236723539405),
+        KisForeignOrderProfit(time_kst='2024-05-23T00:00:00+09:00', market='NYSE', symbol='CPNG', name='쿠팡', buy_price=17.55, sell_price=22.3601, qty=1, profit=4.8101, profit_rate=27.40797720797720797720797721),
+        KisDomesticOrderProfit(time_kst='2024-04-01T00:00:00+09:00', market='KRX', symbol='005930', name='삼성전자', buy_price=81700, sell_price=83200, qty=7, profit=10500, profit_rate=1.835985312117503059975520196),
+        KisForeignOrderProfit(time_kst='2024-02-29T00:00:00+09:00', market='NASDAQ', symbol='MARA', name='매러선 디지털 홀딩스', buy_price=32.8718, sell_price=29.41, qty=37, profit=-128.09, profit_rate=-10.53146531169322348839886209),
+        KisForeignOrderProfit(time_kst='2024-02-28T00:00:00+09:00', market='NASDAQ', symbol='NVDA', name='엔비디아', buy_price=738, sell_price=787.2, qty=1, profit=49.2, profit_rate=6.666666666666666666666666667),
+        KisForeignOrderProfit(time_kst='2024-02-28T00:00:00+09:00', market='NASDAQ', symbol='SOUN', name='사운드하운드 AI', buy_price=7.028, sell_price=6.72, qty=45, profit=-13.86, profit_rate=-4.382470119521912350597609562),
+        KisForeignOrderProfit(time_kst='2024-02-16T00:00:00+09:00', market='NASDAQ', symbol='AAPL', name='애플', buy_price=194, sell_price=184.46, qty=11, profit=-104.94, profit_rate=-4.917525773195876288659793814),
+        KisForeignOrderProfit(time_kst='2024-02-16T00:00:00+09:00', market='NYSE', symbol='CPNG', name='쿠팡', buy_price=17.71, sell_price=15.76, qty=8, profit=-15.6, profit_rate=-11.01072840203274985883681536),
+        KisForeignOrderProfit(time_kst='2023-12-13T00:00:00+09:00', market='NYSE', symbol='WMT', name='월마트', buy_price=159.09, sell_price=151.36, qty=1, profit=-7.73, profit_rate=-4.858884907913759507197183984),
+        KisDomesticOrderProfit(time_kst='2023-09-04T00:00:00+09:00', market='KRX', symbol='389500', name='에스비비테크', buy_price=55400, sell_price=59200, qty=1, profit=3800, profit_rate=6.859205776173285198555956679),
+        KisDomesticOrderProfit(time_kst='2023-08-09T00:00:00+09:00', market='KRX', symbol='228760', name='지노믹트리', buy_price=22200, sell_price=22250, qty=4, profit=200, profit_rate=0.2252252252252252252252252252),
+        KisDomesticOrderProfit(time_kst='2023-08-09T00:00:00+09:00', market='KRX', symbol='008930', name='한미사이언스', buy_price=39600, sell_price=40200, qty=2, profit=1200, profit_rate=1.515151515151515151515151515)
+    ]
 )
 ```
 
-<hr>
+### 3.3. 일별 체결 내역 조회
 
-#### 6.7. 이 외의 기능
+`account.daily_orders()` 함수를 이용하여 일별 체결 내역을 조회할 수 있습니다.
 
-이 외에도 다양한 기능들이 있다. (일별주문내역 조회, 정정가능주문 조회)
+```python
+from datetime import date
+from pykis import KisDailyOrders
 
-위의 예제들과 비슷한 방식으로 작성되어 있어 사용하기 쉽다. ^^
+daily_orders: KisDailyOrders = account.daily_orders(start=date(2024, 4, 2), end=date(2024, 6, 1))
 
-<hr>
-
-### 7. 유틸리티
-
-해당 기능은 한국투자증권 API에는 없는 편리한 기능이다.
-
-하지만 다른 기능에 비해 안정적이지 않을 수 있다.
-
-시작하기전에 다음의 기능을 임포트를 해야한다.
-```py
-from pykis.utlis import *
+print(repr(daily_orders)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
 ```
 
-<hr>
-
-#### 7.1. 상한가/하한가 조회
-
-다음은 상한가/하한가를 조회하는 예제이다.
-
-먼저 [7. 유틸리티](#7-유틸리티)의 기능을 임포트한다.
-
-다음의 코드로 상한가/하한가를 조회할 수 있다.
-
-```py
-rank = KRXLimitRank.fetch(table='상한가') # 또는 '하한가'
-```
-또는 옵션을 설정하여 조회할 수 있다.
-```py
-rank = KRXLimitRank.fetch(
-    # 날짜가 None인 경우 마지막 장 운영일을 기준으로 조회한다.
-    date=None,
-    # 테이블명
-    table='상한가', # 또는 '하한가'
-    # 시장 구분
-    market='전체', # '전체', '코스피', '코스닥', '코넥스'
-    # 정렬 기준
-    sort='거래량', # '거래량', '거래대금'
-    # 기준에 반대 차순 정렬
-    reverse=False,
+```python
+KisIntegrationDailyOrders(
+    account_number=KisAccountNumber('00000000-01'),
+    orders=[
+        KisForeignDailyOrder(
+            order_number=KisOrderBase(
+                kis=kis,
+                account_number=KisAccountNumber('00000000-01'),
+                code='CPNG',
+                market='NYSE',
+                branch='01790',
+                number='0030677379'
+            ),
+            type='sell',
+            price=22.3601,
+            qty=1,
+            executed_qty=1
+        ),
+        KisForeignDailyOrder(
+            order_number=KisOrderBase(
+                kis=kis,
+                account_number=KisAccountNumber('00000000-01'),
+                code='NVDA',
+                market='NASDAQ',
+                branch='01790',
+                number='0000018511'
+            ),
+            type='buy',
+            price=0,
+            qty=1,
+            executed_qty=0
+        ),
+        KisForeignDailyOrder(
+            order_number=KisOrderBase(
+                kis=kis,
+                account_number=KisAccountNumber('00000000-01'),
+                code='NVDA',
+                market='NASDAQ',
+                branch='01790',
+                number='0000011574'
+            ),
+            type='buy',
+            price=0,
+            qty=1,
+            executed_qty=0
+        )
+    ]
 )
 ```
 
-다음의 코드로 조회된 결과를 출력할 수 있다.
+### 3.4. 매수 가능 금액/수량 조회
 
-```py
-from prettytable import PrettyTable
-from pykis.utlis import *
+`account.orderable_amount()` 또는 `stock.orderable_amount()` 함수를 이용하여 매수 가능 금액/수량을 조회할 수 있습니다.
 
-table = PrettyTable(field_names=['순위', '종목코드', '종목명', '등락율', '거래량', '거래대금(만)'], align='r')
-for i, item in enumerate(rank):
-    table.add_row([
-        i+1,
-        item.isu_cd,
-        item.isu_abbrv,
-        item.fluc_rt,
-        item.acc_trdvol,
-        item.acc_trdval / 10000 if p else item.acc_trdval // 10000
-    ])
+```python
+from pykis import KisOrderableAmount
 
-```
-```log
-+----------+----------+--------------------+---------+----------+--------------+
-|     순위 | 종목코드 |             종목명 |  등락율 |   거래량 | 거래대금(만) |
-+----------+----------+--------------------+---------+----------+--------------+
-|        1 |   073570 |                 WI |   29.91 | 38303162 |     10347108 |
-|        2 |   394280 | 오픈엣지테크놀로지 |   29.86 |  5916901 |      7595024 |
-|        3 |   049180 |           셀루메드 |    29.9 |  5015420 |      2469634 |
-|        4 |   092200 |           디아이씨 |    30.0 |  2864257 |      1116949 |
-+----------+----------+--------------------+---------+----------+--------------+
+# 엔비디아 주간거래 시장가 매수 가능 금액 조회
+orderable_amount: KisOrderableAmount = account.orderable_amount(
+    market="NASDAQ",
+    symbol="NVDA",
+    condition="extended"
+)
+
+print(repr(orderable_amount)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
+
+# 오스코텍 단가 40,950원 매수 가능 금액 조회
+orderable_amount: KisOrderableAmount = oscotec.orderable_amount(price=40950)
+
+print(repr(orderable_amount)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
 ```
 
-<hr>
-
-#### 7.2. 등락율 순위 조회
-
-다음은 등락율 순위를 조회하는 예제이다.
-
-먼저 [7. 유틸리티](#7-유틸리티)의 기능을 임포트한다.
-
-다음의 코드로 상승, 하락, 거래 상위 종목을 조회할 수 있다.
-
-```py
-rank = KRXFluctRank.fetch(table='상승') # '상승', '하락', '거래상위'
-```
-
-또는 옵션을 설정하여 조회할 수 있다.
-```py
-rank = KRXFluctRank.fetch(
-    # 날짜가 None인 경우 마지막 장 운영일을 기준으로 조회한다.
-    start_date=None,
-    # 날짜가 None인 경우 마지막 장 운영일을 기준으로 조회한다.
-    end_date=None,
-    # 테이블명
-    table='상승', # '상승', '하락', '거래상위'
-    # 시장 구분
-    market='전체', # '전체', '코스피', '코스닥', '코넥스'
-    # 수정주가 적용
-    proc=True,
-    # 정렬 기준
-    sort='자동', # '자동', '등락율', '거래량', '거래대금'
-    # 기준에 반대 차순 정렬
-    reverse=False,
+```python
+KisForeignOrderableAmount(
+    account_number=KisAccountNumber('50113500-01'),
+    symbol='NVDA',
+    market='NASDAQ',
+    unit_price=109.18,
+    qty=906,
+    amount=100000,
+    condition='extended',
+    execution=None
+)
+KisDomesticOrderableAmount(
+    account_number=KisAccountNumber('50113500-01'),
+    symbol='039200',
+    market='KRX',
+    unit_price=40950,
+    qty=59,
+    amount=2435453,
+    condition=None,
+    execution=None
 )
 ```
 
-다음의 코드로 조회된 결과를 출력할 수 있다.
+### 3.5. 매도 가능 수량 조회
 
-```py
-from prettytable import PrettyTable
-from pykis.utlis import *
+매도 가능 수량은 `account.balance()`의 `KisBalanceStock` 객체 또는 `KisStock`의 단축 프로퍼티를 이용하여 조회할 수 있습니다.
 
-table = PrettyTable(field_names=['순위', '종목코드', '종목명', '등락율', '거래량', '거래대금(만)'], align='r')
-for i, item in enumerate(rank):
-    table.add_row([
-        i+1,
-        item.isu_cd,
-        item.isu_abbrv,
-        item.fluc_rt,
-        item.acc_trdvol,
-        item.acc_trdval / 10000 if p else item.acc_trdval // 10000
-    ])
+1. 잔고 스코프의 `KisBalanceStock` 객체를 이용하여 조회하는 방법
+    ```python
+    from pykis import KisBalanceStock
 
-```
-```log
-+----------+----------+--------------------+---------+----------+--------------+
-|     순위 | 종목코드 |             종목명 |  등락율 |   거래량 | 거래대금(만) |
-+----------+----------+--------------------+---------+----------+--------------+
-|        1 |   092200 |           디아이씨 |    30.0 |  2864257 |      1116949 |
-|        2 |   073570 |                 WI |   29.91 | 38303162 |     10347108 |
-|        3 |   000995 |        DB하이텍1우 |   29.91 |     2130 |        17413 |
-|        4 |   049180 |           셀루메드 |    29.9 |  5015420 |      2469634 |
-+----------+----------+--------------------+---------+----------+--------------+
-```
+    # 오스코텍 매도 가능 수량 조회
+    balance_stock: KisBalanceStock = account.balance().stocks[1]
+    balance_stock: KisBalanceStock | None = account.balance().stock("039200")
 
-<hr>
+    print(balance_stock.orderable) # 매도 가능 수량
+    ```
 
-#### 7.3. 시장오픈여부 조회
+    ```python
+    Decimal('118')
+    ```
+2. 종목 스코프의 단축 프로퍼티를 이용하여 조회하는 방법
+    ```python
+    oscotec = kis.stock("039200")
 
-다음은 시장오픈여부를 조회하는 예제이다.
+    # 오스코텍 매도 가능 수량 조회
+    print(oscotec.orderable) # 매도 가능 수량
+    ```
 
-먼저 [7. 유틸리티](#7-유틸리티)의 기능을 임포트한다.
+    ```python
+    Decimal('118')
+    ```
 
-정확한 공휴일을 계산하려면 공공데이터포털의 한국천문연구원_특일 정보 서비스 키[일반 인증키 (Decoding)]가 필요하다.
+### 3.6. 미체결 주문 조회
 
-서비스 키는 [한국천문연구원_특일 정보](https://www.data.go.kr/tcs/dss/selectApiDataDetailView.do?publicDataPk=15012690)에서 발급받을 수 있다.
+`account.pending_orders()` 또는 `stock.pending_orders()` 함수를 이용하여 미체결 주문을 조회할 수 있습니다. (국내 모의투자는 조회가 불가능합니다.)
 
-다음의 코드로 서비스 키를 등록한다.
-```py
-KRXMarketOpen.set_service_key('Zo74qDEhPe0yaBXXXXXXXXXXXXXXX')
-```
+```python
+from pykis import KisPendingOrders
 
-<hr>
+# 계좌의 미체결 주문 조회
+pending_orders: KisPendingOrders = account.pending_orders()
+# 특정 종목의 미체결 주문 조회
+pending_orders: KisPendingOrders = oscotec.pending_orders()
 
-다음의 코드로 KIS Developer 서버의 시간을 조회합니다.
-
-```py
-server_time = KRXMarketOpen.kis_server_date()
-now = datetime.now(tz=tz_kst)
-
-print(f'서버 시간: {server_time:%Y-%m-%d %H:%M:%S} 지연: {now.timestamp()-server_time.timestamp():.2f}초')
-```
-```log
-서버 시간: 2022-10-04 22:37:26 지연: -0.71초
+print(repr(pending_orders)) # repr을 통해 객체의 주요 내용을 확인할 수 있습니다.
 ```
 
-<hr>
-
-다음의 코드로 오늘 시장 오픈 여부를 조회합니다.
-
-```py
-print(f'오늘 시장 오픈 여부: {KRXMarketOpen.daily_open()}')
-```
-```log
-오늘 시장 오픈 여부: (True, '평일')
-```
-
-<hr>
-
-다음의 코드로 특정 날짜의 시장 오픈 여부를 조회합니다.
-
-```py
-from datetime import datetime
-
-tdt = datetime(2022, 10, 3)
-print(f'{tdt:%Y-%m-%d} 시장 오픈 여부: {KRXMarketOpen.daily_open(tdt)}')
-```
-```log
-2022-10-03 시장 오픈 여부: (False, '개천절')
-```
-
-<hr>
-
-다음의 코드로 이전 오픈일, 다음 오픈일을 조회합니다.
-
-```py
-print(f'이전 오픈일: {KRXMarketOpen.prev_open()}')
-print(f'다음 오픈일: {KRXMarketOpen.next_open()}')
-```
-```log
-이전 오픈일: 2022-09-30
-다음 오픈일: 2022-10-05
+```python
+KisSimplePendingOrders(
+    account_number=KisAccountNumber('00000000-01'),
+    orders=[
+        KisDomesticPendingOrder(
+            order_number=KisOrderBase(
+                kis=kis,
+                account_number=KisAccountNumber('00000000-01'),
+                code='039200',
+                market='KRX',
+                branch='91253',
+                number='0000157444'
+            ),
+            type='buy',
+            price=41300,
+            qty=2,
+            executed_qty=0,
+            condition=None,
+            execution=None
+        )
+    ]
+)
 ```
 
-<hr>
+### 3.7. 매도/매수 주문 및 정정/취소
 
+`stock.order()`, `stock.buy()`, `stock.sell()`, `stock.modify()`, `stock.cancel()` 함수를 이용하여 매수/매도 주문 및 정정/취소를 할 수 있습니다.
+
+#### 3.7.1. 매수/매도 주문
+
+```python
+from pykis import KisOrder
+
+# SK하이닉스 1주 시장가 매수 주문
+order: KisOrder = hynix.buy(qty=1)
+# SK하이닉스 1주 지정가 매수 주문
+order: KisOrder = hynix.buy(price=194700, qty=1)
+# SK하이닉스 전량 시장가 매도 주문
+order: KisOrder = hynix.sell()
+# SK하이닉스 전량 지정가 매도 주문
+order: KisOrder = hynix.sell(price=194700)
+
+stock.buy(price=100, condition=None, execution=None) # 전체 지정가 매수
+stock.buy(price=None, condition=None, execution=None) # 전체 시장가 매수
+stock.buy(price=100, condition=None, execution=None) # 지정가 매수
+stock.buy(price=None, condition=None, execution=None) # 시장가 매수
+stock.buy(price=100, condition='condition', execution=None) # 조건부지정가 매수
+stock.buy(price=100, condition='best', execution=None) # 최유리지정가 매수
+stock.buy(price=100, condition='priority', execution=None) # 최우선지정가 매수
+stock.buy(price=100, condition='extended', execution=None) # 시간외단일가 매수 (모의투자 미지원)
+stock.buy(price=None, condition='before', execution=None) # 장전시간외 매수 (모의투자 미지원)
+stock.buy(price=None, condition='after', execution=None) # 장후시간외 매수 (모의투자 미지원)
+stock.buy(price=100, condition=None, execution='IOC') # IOC지정가 매수 (모의투자 미지원)
+stock.buy(price=100, condition=None, execution='FOK') # FOK지정가 매수 (모의투자 미지원)
+stock.buy(price=None, condition=None, execution='IOC') # IOC시장가 매수 (모의투자 미지원)
+stock.buy(price=None, condition=None, execution='FOK') # FOK시장가 매수 (모의투자 미지원)
+stock.buy(price=100, condition='best', execution='IOC') # IOC최유리 매수 (모의투자 미지원)
+stock.buy(price=100, condition='best', execution='FOK') # FOK최유리 매수 (모의투자 미지원)
+stock.buy(price=100, condition='LOO', execution=None) # 나스닥, 뉴욕, 아멕스 장개시지정가 매수 (모의투자 미지원)
+stock.buy(price=100, condition='LOC', execution=None) # 나스닥, 뉴욕, 아멕스 장마감지정가 매수 (모의투자 미지원)
+stock.buy(price=None, condition='MOO', execution=None) # 나스닥, 뉴욕, 아멕스 장개시시장가 매수 (모의투자 미지원)
+stock.buy(price=None, condition='MOC', execution=None) # 나스닥, 뉴욕, 아멕스 장마감시장가 매수 (모의투자 미지원)
+stock.buy(price=None, condition='extended', execution=None) # 나스닥, 뉴욕, 아멕스 주간거래 시장가 매수 (모의투자 미지원)
+stock.buy(price=100, condition='extended', execution=None) # 나스닥, 뉴욕, 아멕스 주간거래 지정가 매수 (모의투자 미지원)
+
+stock.sell(price=100, condition=None, execution=None) # 전체 지정가 매도
+stock.sell(price=None, condition=None, execution=None) # 전체 시장가 매도
+stock.sell(price=100, condition=None, execution=None) # 지정가 매도
+stock.sell(price=None, condition=None, execution=None) # 시장가 매도
+stock.sell(price=100, condition='condition', execution=None) # 조건부지정가 매도
+stock.sell(price=100, condition='best', execution=None) # 최유리지정가 매도
+stock.sell(price=100, condition='priority', execution=None) # 최우선지정가 매도
+stock.sell(price=100, condition='extended', execution=None) # 시간외단일가 매도 (모의투자 미지원)
+stock.sell(price=None, condition='before', execution=None) # 장전시간외 매도 (모의투자 미지원)
+stock.sell(price=None, condition='after', execution=None) # 장후시간외 매도
+stock.sell(price=100, condition=None, execution='IOC') # IOC지정가 매도 (모의투자 미지원)
+stock.sell(price=100, condition=None, execution='FOK') # FOK지정가 매도 (모의투자 미지원)
+stock.sell(price=None, condition=None, execution='IOC') # IOC시장가 매도 (모의투자 미지원)
+stock.sell(price=None, condition=None, execution='FOK') # FOK시장가 매도 (모의투자 미지원)
+stock.sell(price=100, condition='best', execution='IOC') # IOC최유리 매도 (모의투자 미지원)
+stock.sell(price=100, condition='best', execution='FOK') # FOK최유리 매도 (모의투자 미지원)
+stock.sell(price=100, condition='LOO', execution=None) # 나스닥, 뉴욕, 아멕스 장개시지정가 매도 (모의투자 미지원)
+stock.sell(price=100, condition='LOC', execution=None) # 나스닥, 뉴욕, 아멕스 장마감지정가 매도 (모의투자 미지원)
+stock.sell(price=None, condition='MOO', execution=None) # 나스닥, 뉴욕, 아멕스 장개시시장가 매도 (모의투자 미지원)
+stock.sell(price=None, condition='MOC', execution=None) # 나스닥, 뉴욕, 아멕스 장마감시장가 매도 (모의투자 미지원)
+stock.sell(price=None, condition='extended', execution=None) # 나스닥, 뉴욕, 아멕스 주간거래 시장가 매도 (모의투자 미지원)
+stock.sell(price=100, condition='extended', execution=None) # 나스닥, 뉴욕, 아멕스 주간거래 지정가 매도 (모의투자 미지원)
+```
+
+#### 3.7.2. 주문 정정
+
+```python
+from pykis import KisOrder
+
+order: KisOrder = hynix.buy(price=194700, qty=1) # 매수 주문
+
+print(order.pending) # 미체결 주문인지 여부
+print(order.pending_order.pending_qty) # 미체결 수량
+
+order: KisOrder = order.modify(price=195000) # 단가 정정
+order: KisOrder = order.modify(qty=10) # 수량 정정
+
+order.cancel() # 주문 취소
+
+# 미체결 주문 전체 취소
+for order in account.pending_orders():
+    order.cancel()
+```
+
+## 4. 실시간 이벤트 수신
+
+PyKis의 웹소켓 연결과 구독 관리는 모두 자동으로 이루어집니다. 라이브러리 활용시 이벤트 리스닝시 발급되는 티켓만 관리하면 됩니다.
+
+티켓은 Python GC에 의해 소멸되기 전까지 웹소켓 구독을 유지합니다. 동일 이벤트를 다중 수신하더라도 래퍼런스 카운터에 의해 안전하게 관리됩니다.
+
+### 4.1. 이벤트 수신을 했는데, 바로 취소됩니다.
+
+이벤트 수신을 했는데, 바로 취소되는 경우가 있습니다. 이는 이벤트 수신을 위한 티켓이 GC에 의해 소멸되었기 때문입니다.
+
+아래와 같은 코드에서 티켓이 소멸될 수 있습니다.
+
+```python
+from pykis import PyKis, KisWebsocketClient, KisSubscriptionEventArgs, KisRealtimePrice
+
+kis = PyKis("secret.json", keep_token=True)
+
+def on_price(sender: KisWebsocketClient, e: KisSubscriptionEventArgs[KisRealtimePrice]):
+    print(e.response)
+
+def add_event():
+    # 이벤트 리스닝 함수는 모두 KisEventTicket을 반환합니다.
+    # 해당 티켓을 관리하지 않으면 GC에 의해 소멸됩니다.
+    kis.stock("000660").on("price", on_price)
+    kis.stock("005930").on("price", on_price)
+    kis.stock("039200").on("price", on_price)
+
+add_event()
+
+print(kis.websocket.subscriptions) # 현재 구독중인 이벤트 목록
+
+input("Press Enter to exit...")
+```
+
+```python
+[07/31 16:51:27] INFO: RTC Connected to real server
+[07/31 16:51:27] INFO: RTC Subscribed to H0STCNT0.005930
+[07/31 16:51:27] INFO: RTC Unsubscribed from H0STCNT0.005930
+[07/31 16:51:27] INFO: RTC Subscribed to H0STCNT0.039200
+set() # 구독중인 이벤트 목록이 비어있습니다.
+Press Enter to exit...
+[07/31 16:51:27] INFO: RTC Unsubscribed from H0STCNT0.039200
+```
+
+해당 문제를 해결하기 위해 2가지 방법이 있습니다.
+
+1. 티켓을 전역 변수로 유지하여 GC에 의해 소멸되지 않도록 합니다.
+   ```python
+   tickets = []
+
+    def add_event():
+         tickets.append(kis.stock("000660").on("price", on_price))
+         tickets.append(kis.stock("005930").on("price", on_price))
+         tickets.append(kis.stock("039200").on("price", on_price))
+
+    add_event()
+
+    print(kis.websocket.subscriptions) # 현재 구독중인 이벤트 목록
+
+    input("Press Enter to exit...")
+
+    for ticket in tickets:
+        ticket.unsubscribe()
+    ```
+2. `with` 구문을 이용하여 범위 내에서만 티켓을 유지합니다.
+   ```python
+    def add_event():
+        with kis.stock("000660").on("price", on_price) as ticket:
+            input("Press Enter to exit...")
+
+    add_event()
+    ```
+3. 티켓이 GC에 의해 구독 취소되지 않도록 플래그를 지정합니다.
+   ```python
+    def add_event():
+        kis.stock("000660").on("price", on_price).suppress()
+        kis.stock("005930").on("price", on_price).suppress()
+        kis.stock("039200").on("price", on_price).suppress()
+
+    add_event()
+
+    print(kis.websocket.subscriptions) # 현재 구독중인 이벤트 목록
+
+    input("Press Enter to exit...")
+    ```
+
+### 4.2. 실시간 체결가 조회
+
+국내주식 및 해외주식의 실시간 체결가 조회는 `stock.on("price", callback)` 함수를 이용하여 수신할 수 있습니다.
+
+```python
+from pykis import KisRealtimePrice, KisSubscriptionEventArgs, KisWebsocketClient, PyKis
+
+def on_price(sender: KisWebsocketClient, e: KisSubscriptionEventArgs[KisRealtimePrice]):
+    print(e.response)
+
+ticket = hynix.on("price", on_price)
+
+print(kis.websocket.subscriptions) # 현재 구독중인 이벤트 목록
+
+input("Press Enter to exit...")
+
+ticket.unsubscribe()
+```
+
+```python
+{KisWebsocketTR(id='H0STCNT0', key='000660')}
+Press Enter to exit...
+[08/02 13:50:42] INFO: RTC Connected to real server
+[08/02 13:50:42] INFO: RTC Restoring subscriptions... H0STCNT0.000660
+[08/02 13:50:42] INFO: RTC Subscribed to H0STCNT0.000660
+KisDomesticRealtimePrice(market='KRX', symbol='000660', time='2024-08-02T13:50:44+09:00', price=174900, change=-18400, volume=8919304, amount=1587870362300)
+KisDomesticRealtimePrice(market='KRX', symbol='000660', time='2024-08-02T13:50:44+09:00', price=174800, change=-18500, volume=8919354, amount=1587879102300)
+KisDomesticRealtimePrice(market='KRX', symbol='000660', time='2024-08-02T13:50:45+09:00', price=174800, change=-18500, volume=8919358, amount=1587879801500)
+KisDomesticRealtimePrice(market='KRX', symbol='000660', time='2024-08-02T13:50:45+09:00', price=174900, change=-18400, volume=8920313, amount=1588046831000)
+KisDomesticRealtimePrice(market='KRX', symbol='000660', time='2024-08-02T13:50:45+09:00', price=174800, change=-18500, volume=8920319, amount=1588047879800)
+
+[08/02 13:50:48] INFO: RTC Unsubscribed from H0STCNT0.000660
+```
+
+### 4.3. 실시간 호가 조회
+
+국내주식 및 해외주식의 실시간 호가 조회는 `stock.on("orderbook", callback)` 함수를 이용하여 수신할 수 있습니다.
+
+```python
+from pykis import KisRealtimeOrderbook, KisSubscriptionEventArgs, KisWebsocketClient, PyKis
+
+def on_orderbook(sender: KisWebsocketClient, e: KisSubscriptionEventArgs[KisRealtimeOrderbook]):
+    print(e.response)
+
+ticket = hynix.on("orderbook", on_orderbook)
+
+print(kis.websocket.subscriptions) # 현재 구독중인 이벤트 목록
+
+input("Press Enter to exit...")
+
+ticket.unsubscribe()
+```
+
+```python
+{KisWebsocketTR(id='H0STASP0', key='000660')}
+Press Enter to exit...
+[08/02 14:22:52] INFO: RTC Connected to real server
+[08/02 14:22:52] INFO: RTC Restoring subscriptions... H0STASP0.000660
+[08/02 14:22:52] INFO: RTC Subscribed to H0STASP0.000660
+KisDomesticRealtimeOrderbook(
+    market='KRX',
+    symbol='000660',
+    asks=[
+        KisDomesticRealtimeOrderbookItem(price=174000, volume=10689),
+        KisDomesticRealtimeOrderbookItem(price=174100, volume=7197),
+        KisDomesticRealtimeOrderbookItem(price=174200, volume=3430),
+        KisDomesticRealtimeOrderbookItem(price=174300, volume=3120),
+        KisDomesticRealtimeOrderbookItem(price=174400, volume=4865),
+        KisDomesticRealtimeOrderbookItem(price=174500, volume=477),
+        KisDomesticRealtimeOrderbookItem(price=174600, volume=1818),
+        KisDomesticRealtimeOrderbookItem(price=174700, volume=3344),
+        KisDomesticRealtimeOrderbookItem(price=174800, volume=2184),
+        KisDomesticRealtimeOrderbookItem(price=174900, volume=2266)
+    ],
+    bids=[
+        KisDomesticRealtimeOrderbookItem(price=173900, volume=12054),
+        KisDomesticRealtimeOrderbookItem(price=173800, volume=15792),
+        KisDomesticRealtimeOrderbookItem(price=173700, volume=12568),
+        KisDomesticRealtimeOrderbookItem(price=173600, volume=19204),
+        KisDomesticRealtimeOrderbookItem(price=173500, volume=71514),
+        KisDomesticRealtimeOrderbookItem(price=173400, volume=6470),
+        KisDomesticRealtimeOrderbookItem(price=173300, volume=9029),
+        KisDomesticRealtimeOrderbookItem(price=173200, volume=8204),
+        KisDomesticRealtimeOrderbookItem(price=173100, volume=15445),
+        KisDomesticRealtimeOrderbookItem(price=173000, volume=36000)
+    ]
+)
+
+[08/02 14:22:56] INFO: RTC Unsubscribed from H0STASP0.000660
+```
+
+### 4.4. 실시간 체결내역 조회
+
+국내주식 및 해외주식의 실시간 체결내역 조회는 `account.on("execution", callback)` 함수를 이용하여 수신할 수 있습니다.
+
+```python
+from pykis import KisRealtimeExecution, KisSubscriptionEventArgs, KisWebsocketClient
+
+account = kis.account()
+
+def on_execution(sender: KisWebsocketClient, e: KisSubscriptionEventArgs[KisRealtimeExecution]):
+    print(e.response)
+
+
+ticket = account.on("execution", on_execution)
+
+print(kis.websocket.subscriptions)  # 현재 구독중인 이벤트 목록
+
+input("Press Enter to exit...")
+
+ticket.unsubscribe()
+```
+
+```python
+{KisWebsocketTR(id='H0GSCNI9', key='soju06'), KisWebsocketTR(id='H0STCNI9', key='soju06')}
+Press Enter to exit...
+[08/02 14:27:24] INFO: RTC Connected to real server
+[08/02 14:27:24] INFO: RTC Connected to virtual server
+[08/02 14:27:24] INFO: RTC Restoring subscriptions... H0GSCNI9.soju06
+[08/02 14:27:24] INFO: RTC Restoring subscriptions... H0STCNI9.soju06
+[08/02 14:27:24] INFO: RTC Subscribed to H0STCNI9.soju06
+[08/02 14:27:24] INFO: RTC Subscribed to H0GSCNI9.soju06
+KisDomesticRealtimeOrderExecution(account_number=KisAccountNumber('50113500-01'), market='KRX', symbol='000660', time='2024-08-02T14:28:25+09:00', type='buy', price=173600, executed_qty=0)
+KisDomesticRealtimeOrderExecution(account_number=KisAccountNumber('50113500-01'), market='KRX', symbol='000660', time='2024-08-02T14:28:25+09:00', type='buy', price=173600, executed_qty=10)
+KisDomesticRealtimeOrderExecution(account_number=KisAccountNumber('50113500-01'), market='KRX', symbol='000660', time='2024-08-02T14:28:25+09:00', type='buy', price=173600, executed_qty=10)
+```
